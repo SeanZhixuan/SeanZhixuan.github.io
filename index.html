@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eaf7ee">
+<title>zh作业通</title>
+<style>
+  :root{
+    --bg1:#eef9f1; --bg2:#e3f4ea; --card:#ffffff;
+    --green:#3f9e6b; --green-deep:#2f7d54; --green-soft:#d8efe1; --green-line:#cfe8da;
+    --text:#22352b; --text-soft:#6f8579; --danger:#c0563f;
+    --shadow:0 8px 24px rgba(47,125,84,.08), 0 2px 6px rgba(47,125,84,.05);
+    --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--text);
+    background:linear-gradient(170deg,var(--bg1) 0%,var(--bg2) 100%);
+    background-attachment:fixed; min-height:100vh;
+    -webkit-font-smoothing:antialiased; line-height:1.65;
+  }
+  .page{max-width:720px;margin:0 auto;padding:28px 18px 56px;}
+
+  .head{display:flex;align-items:center;gap:12px;margin-bottom:20px;}
+  .logo{
+    width:46px;height:46px;flex:none;border-radius:14px;
+    background:linear-gradient(145deg,#54b681,#2f7d54);
+    box-shadow:0 6px 14px rgba(47,125,84,.22);
+    display:flex;align-items:center;justify-content:center;
+    color:#fff;font-size:21px;font-weight:700;letter-spacing:-1px;
+  }
+  .head-txt h1{margin:0;font-size:21px;font-weight:700;letter-spacing:.5px;}
+  .head-txt p{margin:2px 0 0;font-size:12.5px;color:var(--text-soft);letter-spacing:.3px;}
+
+  .card{
+    background:var(--card);border-radius:var(--radius);
+    box-shadow:var(--shadow);border:1px solid rgba(207,232,218,.9);
+    padding:20px 20px 18px;margin-bottom:18px;
+  }
+
+  .field-label{
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:13px;font-weight:600;color:var(--green-deep);margin-bottom:8px;
+  }
+  .hint{font-size:11.5px;font-weight:400;color:var(--text-soft);}
+
+  textarea{
+    width:100%;min-height:116px;resize:vertical;
+    padding:14px 15px;font-size:15px;font-family:inherit;line-height:1.7;
+    color:var(--text);background:#f7fcf9;
+    border:1.5px solid var(--green-line);border-radius:14px;outline:none;
+    transition:border-color .18s, box-shadow .18s, background .18s;
+  }
+  textarea::placeholder{color:#aec4b6;}
+  textarea:focus{border-color:var(--green);background:#fff;box-shadow:0 0 0 3px rgba(63,158,107,.13);}
+
+  .form-foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px;}
+  .counter{font-size:12px;color:var(--text-soft);font-variant-numeric:tabular-nums;}
+  .counter.warn{color:#b07b2a;}
+  .counter.over{color:var(--danger);font-weight:600;}
+
+  .btn-primary{
+    appearance:none;border:0;padding:11px 26px;
+    font-size:15px;font-weight:600;font-family:inherit;color:#fff;
+    border-radius:12px;background:linear-gradient(145deg,#4cb076,#2f7d54);
+    box-shadow:0 6px 14px rgba(47,125,84,.22);cursor:pointer;
+    transition:transform .12s, box-shadow .18s, filter .18s;white-space:nowrap;
+  }
+  .btn-primary:hover{filter:brightness(1.04);}
+  .btn-primary:active{transform:translateY(1px) scale(.995);box-shadow:0 3px 8px rgba(47,125,84,.18);}
+  .btn-primary:disabled{opacity:.55;cursor:not-allowed;box-shadow:none;}
+
+  @keyframes rise{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+
+  .privacy-note{
+    margin-top:12px;padding-top:11px;
+    border-top:1px dashed #e2f1e8;
+    font-size:11.5px;color:#9bb0a4;letter-spacing:.2px;
+  }
+
+  .dev-entry{display:flex;justify-content:center;margin:26px 0 0;}
+  .btn-ghost{
+    appearance:none;font-family:inherit;border:1px dashed #bfdccd;
+    background:rgba(255,255,255,.6);color:#7d9b8b;font-size:12.5px;
+    padding:7px 18px;border-radius:20px;cursor:pointer;
+    transition:color .18s,border-color .18s,background .18s;
+  }
+  .btn-ghost:hover{color:var(--green-deep);border-color:var(--green);background:#fff;}
+
+  .dev-panel{
+    margin-top:16px;background:linear-gradient(180deg,#ffffff 0%,#f5fcf8 100%);
+    border:1px solid var(--green-line);border-radius:var(--radius);
+    box-shadow:var(--shadow);overflow:hidden;animation:rise .26s ease-out both;
+  }
+  .dev-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 18px;background:linear-gradient(145deg,#eaf7ef,#e2f3e9);
+    border-bottom:1px solid var(--green-line);gap:10px;flex-wrap:wrap;
+  }
+  .dev-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--green-deep);letter-spacing:.4px;}
+  .lock{font-size:14px;}
+  .dev-stat{font-size:11.5px;color:var(--text-soft);font-variant-numeric:tabular-nums;}
+  .dev-tools{display:flex;gap:10px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px dashed #e0f0e7;}
+  .btn-dev{
+    appearance:none;font-family:inherit;font-size:13px;padding:8px 16px;border-radius:10px;
+    border:1px solid var(--green-line);background:#fff;color:var(--green-deep);cursor:pointer;
+    transition:background .15s,border-color .15s,transform .12s;
+  }
+  .btn-dev:hover{background:#f2fbf6;border-color:var(--green);}
+  .btn-dev:active{transform:translateY(1px);}
+  .btn-dev.danger{color:var(--danger);border-color:#efd8d1;background:#fff;}
+  .btn-dev.danger:hover{background:#fdf2ee;border-color:#dfb3a6;}
+
+  .dev-list{max-height:340px;overflow-y:auto;padding:6px 18px 16px;}
+  .dev-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #f0f7f3;font-size:13px;}
+  .dev-row:last-child{border-bottom:0;}
+  .dev-idx{
+    flex:none;width:24px;height:24px;border-radius:7px;background:var(--green-soft);
+    color:var(--green-deep);font-size:11.5px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;
+  }
+  .dev-main{flex:1;min-width:0;}
+  .dev-text{white-space:pre-wrap;word-break:break-word;color:var(--text);font-size:13.5px;max-height:3.4em;overflow:hidden;}
+  .dev-time{margin-top:3px;font-size:11px;color:var(--text-soft);font-variant-numeric:tabular-nums;}
+  .dev-del{
+    flex:none;appearance:none;font-family:inherit;font-size:11.5px;padding:4px 10px;border-radius:7px;
+    border:1px solid #edd6cf;background:#fff;color:var(--danger);cursor:pointer;
+  }
+  .dev-del:hover{background:#fdf1ed;}
+  .dev-empty{padding:20px;text-align:center;color:#9fb6a9;font-size:12.5px;}
+
+  .modal{
+    position:fixed;inset:0;background:rgba(28,48,38,.34);backdrop-filter:blur(3px);
+    display:flex;align-items:center;justify-content:center;padding:24px;z-index:60;
+  }
+  .modal[hidden]{display:none;}
+  .modal-card{
+    width:100%;max-width:340px;background:#fff;border-radius:20px;padding:24px 22px 20px;
+    box-shadow:0 20px 50px rgba(20,50,35,.22);animation:pop .2s ease-out both;
+  }
+  @keyframes pop{from{opacity:0;transform:scale(.96) translateY(6px);}to{opacity:1;transform:none;}}
+  .modal-card h3{margin:0 0 4px;font-size:16px;color:var(--green-deep);}
+  .modal-card p{margin:0 0 14px;font-size:12px;color:var(--text-soft);}
+  input[type=password],input[type=text]{
+    width:100%;padding:11px 13px;font-size:15px;font-family:inherit;letter-spacing:1px;
+    color:var(--text);background:#f7fcf9;border:1.5px solid var(--green-line);
+    border-radius:11px;outline:none;transition:border-color .18s,box-shadow .18s;
+  }
+  input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(63,158,107,.13);background:#fff;}
+  .modal-err{color:var(--danger);font-size:12px;margin:9px 0 0;min-height:16px;}
+  .modal-foot{display:flex;gap:10px;margin-top:14px;}
+  .modal-foot > *{flex:1;}
+  .btn-cancel{
+    appearance:none;font-family:inherit;font-size:14px;padding:10px;
+    border-radius:11px;border:1px solid var(--green-line);background:#fff;
+    color:var(--text-soft);cursor:pointer;
+  }
+  .btn-cancel:hover{background:#f6fbf8;color:var(--green-deep);}
+
+  .toast{
+    position:fixed;left:50%;bottom:34px;transform:translate(-50%,16px);
+    background:rgba(34,53,43,.92);color:#fff;font-size:13px;padding:10px 20px;
+    border-radius:22px;box-shadow:0 10px 26px rgba(20,40,30,.24);
+    opacity:0;pointer-events:none;transition:opacity .22s, transform .22s;z-index:70;
+    max-width:80vw;text-align:center;white-space:pre-wrap;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
+  @media (max-width:480px){
+    .page{padding:20px 14px 44px;}
+    .head-txt h1{font-size:19px;}
+    .card{padding:16px 15px 15px;border-radius:16px;}
+    .btn-primary{padding:11px 22px;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="head">
+    <div class="logo">zh</div>
+    <div class="head-txt">
+      <h1>zh作业通</h1>
+      <p>匿名提交 · 自动记录提交时间</p>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="field-label">
+      <span>提交作业 / 留言</span>
+      <span class="hint">匿名提交，无需填写姓名</span>
+    </div>
+    <textarea id="contentInput" maxlength="600" placeholder="在这里输入作业内容或留言……
+提交后会自动记录提交时间。"></textarea>
+    <div class="form-foot">
+      <span class="counter" id="counter">0 / 600</span>
+      <button class="btn-primary" id="submitBtn" type="button">提交</button>
+    </div>
+    <div class="privacy-note">🔒 提交后记录不会被其他同学看到，仅开发者在后台可见</div>
+  </section>
+
+  <div class="dev-entry">
+    <button class="btn-ghost" id="devLoginBtn" type="button">开发者入口</button>
+  </div>
+
+  <section class="dev-panel" id="devPanel" hidden>
+    <div class="dev-head">
+      <div class="dev-title"><span class="lock">🔓</span>开发者面板</div>
+      <div class="dev-stat" id="devStat">共 0 条记录</div>
+    </div>
+    <div class="dev-tools">
+      <button class="btn-dev" id="exportBtn" type="button">导出 CSV</button>
+      <button class="btn-dev danger" id="clearBtn" type="button">清空全部</button>
+    </div>
+    <div class="dev-list" id="devList"></div>
+  </section>
+</div>
+
+<div class="modal" id="keyModal" hidden>
+  <div class="modal-card">
+    <h3>开发者验证</h3>
+    <p>请输入开发者密钥以进入管理面板</p>
+    <input type="password" id="keyInput" placeholder="开发者密钥" autocomplete="off">
+    <div class="modal-err" id="keyErr"></div>
+    <div class="modal-foot">
+      <button class="btn-cancel" id="keyCancel" type="button">取消</button>
+      <button class="btn-primary" id="keyConfirm" type="button">进入</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "zh_homework_messages_v1";
+  var DEV_SESSION_KEY = "zh_homework_dev_unlocked";
+  var DEV_SECRET = "zh114514";
+  var MAX_LEN = 600;
+
+  var els = {
+    input: document.getElementById("contentInput"),
+    submitBtn: document.getElementById("submitBtn"),
+    counter: document.getElementById("counter"),
+    devLoginBtn: document.getElementById("devLoginBtn"),
+    devPanel: document.getElementById("devPanel"),
+    devStat: document.getElementById("devStat"),
+    devList: document.getElementById("devList"),
+    exportBtn: document.getElementById("exportBtn"),
+    clearBtn: document.getElementById("clearBtn"),
+    modal: document.getElementById("keyModal"),
+    keyInput: document.getElementById("keyInput"),
+    keyErr: document.getElementById("keyErr"),
+    keyCancel: document.getElementById("keyCancel"),
+    keyConfirm: document.getElementById("keyConfirm"),
+    toast: document.getElementById("toast")
+  };
+
+  var messages = [];
+  var devUnlocked = false;
+  var toastTimer = null;
+
+  /* ---------- 存储 ---------- */
+  function loadMessages(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return [];
+      var data = JSON.parse(raw);
+      if(!Array.isArray(data)) return [];
+      return data.filter(function(m){
+        return m && typeof m.text === "string" && typeof m.time === "string";
+      }).map(function(m){
+        return {id: String(m.id || makeId()), text: m.text, time: m.time};
+      });
+    }catch(e){
+      return [];
+    }
+  }
+
+  function saveMessages(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+    }catch(e){
+      toast("本地存储不可用，本次记录无法长期保存");
+    }
+  }
+
+  function makeId(){
+    return "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  /* ---------- 时间格式 ---------- */
+  function pad(n){ return n < 10 ? "0" + n : String(n); }
+
+  function formatTime(date){
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate())
+      + " " + pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render(){
+    // 普通用户界面不展示任何记录，仅开发者面板可见
+    renderDevList();
+  }
+
+  function renderDevList(){
+    els.devStat.textContent = "共 " + messages.length + " 条记录";
+
+    if(!devUnlocked) return;
+
+    els.devList.innerHTML = "";
+    if(messages.length === 0){
+      var d = document.createElement("div");
+      d.className = "dev-empty";
+      d.textContent = "当前没有任何记录";
+      els.devList.appendChild(d);
+      return;
+    }
+
+    var frag = document.createDocumentFragment();
+    for(var i = messages.length - 1; i >= 0; i--){
+      var m = messages[i];
+
+      var row = document.createElement("div");
+      row.className = "dev-row";
+
+      var idx = document.createElement("span");
+      idx.className = "dev-idx";
+      idx.textContent = String(i + 1);
+      row.appendChild(idx);
+
+      var main = document.createElement("div");
+      main.className = "dev-main";
+
+      var txt = document.createElement("div");
+      txt.className = "dev-text";
+      txt.textContent = m.text;
+      main.appendChild(txt);
+
+      var time = document.createElement("div");
+      time.className = "dev-time";
+      time.textContent = m.time;
+      main.appendChild(time);
+
+      row.appendChild(main);
+
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "dev-del";
+      del.textContent = "删除";
+      del.setAttribute("data-id", m.id);
+      del.addEventListener("click", function(){
+        deleteOne(this.getAttribute("data-id"));
+      });
+      row.appendChild(del);
+
+      frag.appendChild(row);
+    }
+    els.devList.appendChild(frag);
+  }
+
+  /* ---------- 提交 ---------- */
+  function submitMessage(){
+    var text = els.input.value.trim();
+    if(!text){
+      toast("请先输入内容再提交");
+      els.input.focus();
+      return;
+    }
+    if(text.length > MAX_LEN){
+      toast("内容最多 " + MAX_LEN + " 字");
+      return;
+    }
+
+    messages.push({
+      id: makeId(),
+      text: text,
+      time: formatTime(new Date())
+    });
+    saveMessages();
+    render();
+
+    els.input.value = "";
+    updateCounter();
+    els.input.focus();
+    toast("提交成功，已记录时间");
+  }
+
+  /* ---------- 删除单条 ---------- */
+  function deleteOne(id){
+    var target = null;
+    for(var i = 0; i < messages.length; i++){
+      if(messages[i].id === id){ target = messages[i]; break; }
+    }
+    if(!target) return;
+
+    var preview = target.text.length > 30 ? target.text.slice(0, 30) + "…" : target.text;
+    if(!window.confirm("确定删除这条记录吗？\n\n" + preview)) return;
+
+    messages = messages.filter(function(m){ return m.id !== id; });
+    saveMessages();
+    render();
+    toast("已删除该条记录");
+  }
+
+  /* ---------- 清空全部 ---------- */
+  function clearAll(){
+    if(messages.length === 0){
+      toast("当前没有记录可清空");
+      return;
+    }
+    if(!window.confirm("确定清空全部 " + messages.length + " 条记录吗？\n此操作不可恢复。")) return;
+
+    messages = [];
+    saveMessages();
+    render();
+    toast("已清空全部记录");
+  }
+
+  /* ---------- 导出 CSV ---------- */
+  function csvEscape(v){
+    var s = String(v);
+    if(/[",\n\r]/.test(s)){
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function exportCSV(){
+    if(messages.length === 0){
+      toast("当前没有记录可导出");
+      return;
+    }
+
+    var lines = [];
+    lines.push(["序号", "提交时间", "内容"].join(","));
+    for(var i = 0; i < messages.length; i++){
+      var m = messages[i];
+      lines.push([i + 1, csvEscape(m.time), csvEscape(m.text)].join(","));
+    }
+
+    // 加 BOM，保证 Excel 打开中文不乱码
+    var csv = "\uFEFF" + lines.join("\r\n");
+
+    var now = new Date();
+    var stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate())
+      + "_" + pad(now.getHours()) + pad(now.getMinutes());
+
+    var blob = new Blob([csv], {type: "text/csv;charset=utf-8;"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "zh作业通_提交记录_" + stamp + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 800);
+
+    toast("已导出 " + messages.length + " 条记录");
+  }
+
+  /* ---------- 开发者验证 ---------- */
+  function openKeyModal(){
+    els.keyErr.textContent = "";
+    els.keyInput.value = "";
+    els.modal.hidden = false;
+    setTimeout(function(){ els.keyInput.focus(); }, 60);
+  }
+
+  function closeKeyModal(){
+    els.modal.hidden = true;
+    els.keyInput.value = "";
+    els.keyErr.textContent = "";
+  }
+
+  function confirmKey(){
+    var input = els.keyInput.value.trim();
+    if(input === DEV_SECRET){
+      devUnlocked = true;
+      try{ sessionStorage.setItem(DEV_SESSION_KEY, "1"); }catch(e){}
+      closeKeyModal();
+      els.devPanel.hidden = false;
+      render();
+      toast("已验证，开发者面板已解锁");
+      setTimeout(function(){
+        els.devPanel.scrollIntoView({behavior: "smooth", block: "start"});
+      }, 120);
+    }else{
+      els.keyErr.textContent = input ? "密钥不正确，请重新输入" : "请输入开发者密钥";
+      els.keyInput.focus();
+      els.keyInput.select();
+    }
+  }
+
+  /* ---------- 提示 ---------- */
+  function toast(msg){
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){
+      els.toast.classList.remove("show");
+    }, 2200);
+  }
+
+  /* ---------- 字数统计 ---------- */
+  function updateCounter(){
+    var len = els.input.value.length;
+    els.counter.textContent = len + " / " + MAX_LEN;
+    els.counter.className = "counter";
+    if(len > MAX_LEN){
+      els.counter.classList.add("over");
+    }else if(len > MAX_LEN - 100){
+      els.counter.classList.add("warn");
+    }
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  els.submitBtn.addEventListener("click", submitMessage);
+
+  els.input.addEventListener("input", updateCounter);
+
+  els.input.addEventListener("keydown", function(e){
+    // Ctrl / Cmd + Enter 快速提交
+    if((e.ctrlKey || e.metaKey) && e.key === "Enter"){
+      e.preventDefault();
+      submitMessage();
+    }
+  });
+
+  els.devLoginBtn.addEventListener("click", function(){
+    if(devUnlocked){
+      els.devPanel.hidden = false;
+      render();
+      els.devPanel.scrollIntoView({behavior: "smooth", block: "start"});
+    }else{
+      openKeyModal();
+    }
+  });
+
+  els.keyConfirm.addEventListener("click", confirmKey);
+  els.keyCancel.addEventListener("click", closeKeyModal);
+
+  els.keyInput.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); confirmKey(); }
+    else if(e.key === "Escape"){ closeKeyModal(); }
+  });
+
+  els.keyInput.addEventListener("input", function(){
+    els.keyErr.textContent = "";
+  });
+
+  els.modal.addEventListener("click", function(e){
+    if(e.target === els.modal) closeKeyModal();
+  });
+
+  els.exportBtn.addEventListener("click", exportCSV);
+  els.clearBtn.addEventListener("click", clearAll);
+
+  /* ---------- 初始化 ---------- */
+  messages = loadMessages();
+  try{
+    devUnlocked = sessionStorage.getItem(DEV_SESSION_KEY) === "1";
+  }catch(e){ devUnlocked = false; }
+
+  if(devUnlocked){
+    els.devPanel.hidden = false;
+  }
+
+  updateCounter();
+  render();
+})();
+</script>
+</body>
+</html>

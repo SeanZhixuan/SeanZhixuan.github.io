@@ -77,7 +77,7 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
     <div class="field-label"><span>提交作业 / 留言</span><span class="hint">匿名提交，无需填写姓名</span></div>
     <textarea id="contentInput" maxlength="600" placeholder="在这里输入作业内容或留言……&#10;提交后会自动记录提交时间。"></textarea>
     <div class="form-foot"><span class="counter" id="counter">0 / 600</span><button class="btn-primary" id="submitBtn" type="button">提交</button></div>
-    <div class="privacy-note">🔒 留言保存在云端，普通访客不能查看；开发者入口需输入密码；云端读写仍受数据库权限控制</div>
+    <div class="privacy-note">🔒 留言保存在云端；开发者入口使用页面密码；云端数据权限由 Supabase 数据库策略控制</div>
   </section>
 
   <div class="dev-entry"><button class="btn-ghost" id="devLoginBtn" type="button">开发者入口</button></div>
@@ -228,14 +228,26 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
   }
 
   async function clearAll(){
-    if(!messages.length){toast("当前没有记录可清空");return;}
-    if(!confirm("确定清空全部 "+messages.length+" 条云端留言吗？此操作不可恢复。"))return;
+    const count = messages.length;
+    if(!confirm("确定删除 Supabase 云端的全部留言吗？当前已加载 "+count+" 条。此操作会影响所有设备，且无法恢复。"))return;
+    const buttonText = els.clear.textContent;
+    els.clear.disabled = true;
+    els.clear.textContent = "清理中…";
     try{
-      // id 大于 0 匹配所有正常自增记录；RLS 仍会限制只有管理员可执行
-      const {error}=await supabase.from(TABLE).delete().gt("id",0);
+      // 删除云端表中所有正常自增 ID 的记录；实际权限由 Supabase RLS 策略控制
+      const {data,error}=await supabase.from(TABLE).delete().gt("id",0).select("id");
       if(error)throw error;
-      messages=[];renderList();toast("已清空全部云端留言");
-    }catch(error){console.error(error);toast("清空失败："+error.message);}
+      messages=[];
+      renderList();
+      toast("云端清理完成，已删除 "+(data?.length ?? 0)+" 条留言；其他设备刷新后同步为空");
+    }catch(error){
+      console.error(error);
+      toast("云端清理失败："+(error.message||"请检查 Supabase DELETE RLS 策略"));
+      await loadMessages();
+    }finally{
+      els.clear.disabled = false;
+      els.clear.textContent = buttonText;
+    }
   }
 
   function csvEscape(value){

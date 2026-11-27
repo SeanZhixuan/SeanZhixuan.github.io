@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#eaf7ee">
-<title>zh作业通</title>
+<title>zh邮件箱</title>
 <style>
 :root{
   --bg1:#eef9f1;--bg2:#e3f4ea;--card:#fff;--green:#3f9e6b;
@@ -30,6 +30,15 @@ textarea:focus,input:focus{border-color:var(--green);background:#fff;box-shadow:
 .counter{font-size:12px;color:var(--text-soft);font-variant-numeric:tabular-nums}
 .btn-primary{appearance:none;border:0;padding:11px 26px;font-size:15px;font-weight:600;font-family:inherit;color:#fff;border-radius:12px;background:linear-gradient(145deg,#4cb076,#2f7d54);box-shadow:0 6px 14px rgba(47,125,84,.22);cursor:pointer}
 .btn-primary:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.visibility-choice{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.visibility-option{display:flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--green-line);border-radius:10px;background:#f8fcf9;font-size:13px;color:var(--green-deep);cursor:pointer}
+.visibility-option input{accent-color:var(--green)}
+.public-section{margin-top:22px}
+.public-list{background:#fff;border:1px solid var(--green-line);border-radius:var(--radius);box-shadow:var(--shadow);padding:8px 18px}
+.public-row{padding:12px 0;border-bottom:1px solid #f0f7f3}
+.public-row:last-child{border-bottom:0}
+.public-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;color:var(--text)}
+.public-time{margin-top:4px;font-size:11px;color:var(--text-soft)}
 .privacy-note{margin-top:12px;padding-top:11px;border-top:1px dashed #e2f1e8;font-size:11.5px;color:#9bb0a4;letter-spacing:.2px}
 .dev-entry{display:flex;justify-content:center;margin:26px 0 0}
 .btn-ghost{appearance:none;font-family:inherit;border:1px dashed #bfdccd;background:rgba(255,255,255,.6);color:#7d9b8b;font-size:12.5px;padding:7px 18px;border-radius:20px;cursor:pointer}
@@ -68,7 +77,7 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
 <div class="page">
   <header class="head">
     <div class="logo">zh</div>
-    <div class="head-txt"><h1>zh作业通</h1><p>匿名提交 · 云端保存 · 自动记录提交时间</p></div>
+    <div class="head-txt"><h1>zh邮件箱</h1><p>匿名提交 · 云端保存 · 自动记录提交时间</p></div>
   </header>
 
   <div class="config-warning" id="configWarning" hidden>网站尚未配置 Supabase。请先在代码中填写项目 URL 和 anon/publishable key，再部署到 GitHub Pages。</div>
@@ -76,8 +85,17 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
   <section class="card">
     <div class="field-label"><span>提交作业 / 留言</span><span class="hint">匿名提交，无需填写姓名</span></div>
     <textarea id="contentInput" maxlength="600" placeholder="在这里输入作业内容或留言……&#10;提交后会自动记录提交时间。"></textarea>
+    <div class="visibility-choice" role="group" aria-label="留言可见范围">
+      <label class="visibility-option"><input type="radio" name="visibility" value="true" checked> 公开（所有人可见）</label>
+      <label class="visibility-option"><input type="radio" name="visibility" value="false"> 不公开（开发者可见）</label>
+    </div>
     <div class="form-foot"><span class="counter" id="counter">0 / 600</span><button class="btn-primary" id="submitBtn" type="button">提交</button></div>
     <div class="privacy-note">🔒 留言保存在云端；开发者入口使用页面密码；云端数据权限由 Supabase 数据库策略控制</div>
+  </section>
+
+  <section class="public-section">
+    <div class="field-label"><span>公开留言</span><span class="hint">所有访问者均可查看</span></div>
+    <div class="public-list" id="publicList"><div class="dev-empty">正在加载公开留言……</div></div>
   </section>
 
   <div class="dev-entry"><button class="btn-ghost" id="devLoginBtn" type="button">开发者入口</button></div>
@@ -120,6 +138,7 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
   const $ = id => document.getElementById(id);
   const els = {
     input:$("contentInput"),submit:$("submitBtn"),counter:$("counter"),
+    publicList:$("publicList"),
     login:$("devLoginBtn"),panel:$("devPanel"),stat:$("devStat"),list:$("devList"),
     refresh:$("refreshBtn"),export:$("exportBtn"),clear:$("clearBtn"),logout:$("logoutBtn"),
     modal:$("keyModal"),password:$("adminPassword"),
@@ -164,11 +183,13 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
     els.submit.disabled=true;
     els.submit.textContent="提交中…";
     try{
-      const {error}=await supabase.from(TABLE).insert({content});
+      const isPublic = document.querySelector('input[name="visibility"]:checked')?.value !== "false";
+      const {error}=await supabase.from(TABLE).insert({content,is_public:isPublic});
       if(error) throw error;
       els.input.value="";
       updateCounter();
-      toast("提交成功，已保存到云端");
+      await loadPublicMessages();
+      toast(isPublic ? "提交成功，所有人都能看到" : "提交成功，仅开发者面板显示");
     }catch(error){
       console.error(error);
       toast("提交失败："+(error.message || "请检查网络或数据库配置"));
@@ -191,12 +212,33 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
       const idx=document.createElement("span");idx.className="dev-idx";idx.textContent=String(index+1);
       const main=document.createElement("div");main.className="dev-main";
       const content=document.createElement("div");content.className="dev-text";content.textContent=m.content;
+      const privacy=document.createElement("div");privacy.className="dev-time";privacy.textContent=m.is_public===false?"🔒 不公开 · 仅开发者可见":"🌐 公开 · 所有人可见";
       const time=document.createElement("div");time.className="dev-time";time.textContent=formatTime(m.created_at);
-      main.append(content,time);
+      main.append(content,privacy,time);
       const del=document.createElement("button");del.className="dev-del";del.type="button";del.textContent="删除";
       del.addEventListener("click",()=>deleteOne(m.id));
       row.append(idx,main,del);els.list.appendChild(row);
     });
+  }
+
+  async function loadPublicMessages(){
+    if(!supabase)return;
+    els.publicList.innerHTML='<div class="dev-empty">正在加载公开留言……</div>';
+    try{
+      const {data,error}=await supabase.from(TABLE)
+        .select("id,content,created_at,is_public").eq("is_public",true).order("created_at",{ascending:false});
+      if(error)throw error;
+      els.publicList.replaceChildren();
+      if(!data || !data.length){els.publicList.innerHTML='<div class="dev-empty">暂时还没有公开留言</div>';return;}
+      data.forEach(m=>{
+        const row=document.createElement("div");row.className="public-row";
+        const content=document.createElement("div");content.className="public-text";content.textContent=m.content;
+        const time=document.createElement("div");time.className="public-time";time.textContent=formatTime(m.created_at);
+        row.append(content,time);els.publicList.appendChild(row);
+      });
+    }catch(error){
+      console.error(error);els.publicList.innerHTML='<div class="dev-empty">公开留言加载失败，请检查数据库设置</div>';
+    }
   }
 
   async function loadMessages(){
@@ -204,7 +246,7 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
     els.list.innerHTML='<div class="dev-empty">正在从云端加载……</div>';
     try{
       const {data,error}=await supabase.from(TABLE)
-        .select("id,content,created_at").order("created_at",{ascending:true});
+        .select("id,content,created_at,is_public").order("created_at",{ascending:true});
       if(error)throw error;
       messages=data||[];
       renderList();
@@ -256,11 +298,11 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
   }
   function exportCSV(){
     if(!messages.length){toast("当前没有记录可导出");return;}
-    const rows=[["序号","提交时间","内容"].join(",")];
-    messages.forEach((m,i)=>rows.push([i+1,csvEscape(formatTime(m.created_at)),csvEscape(m.content)].join(",")));
+    const rows=[["序号","提交时间","可见范围","内容"].join(",")];
+    messages.forEach((m,i)=>rows.push([i+1,csvEscape(formatTime(m.created_at)),m.is_public===false?"不公开":"公开",csvEscape(m.content)].join(",")));
     const blob=new Blob(["\uFEFF"+rows.join("\r\n")],{type:"text/csv;charset=utf-8;"});
     const url=URL.createObjectURL(blob);
-    const a=document.createElement("a");a.href=url;a.download="zh作业通_云端留言_"+new Date().toISOString().slice(0,10)+".csv";
+    const a=document.createElement("a");a.href=url;a.download="zh邮件箱_云端留言_"+new Date().toISOString().slice(0,10)+".csv";
     document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
     toast("已导出 "+messages.length+" 条留言");
   }
@@ -285,7 +327,8 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
       return;
     }
     supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-    // 管理面板由本地密码控制；Supabase RLS 仍独立决定云端读写权限。
+    // 普通访问者只在页面展示公开留言；管理面板由本地密码控制。
+    await loadPublicMessages();
   }
 
   els.submit.addEventListener("click",submitMessage);

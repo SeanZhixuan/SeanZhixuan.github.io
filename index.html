@@ -39,6 +39,18 @@ textarea:focus,input:focus{border-color:var(--green);background:#fff;box-shadow:
 .public-row:last-child{border-bottom:0}
 .public-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;color:var(--text)}
 .public-time{margin-top:4px;font-size:11px;color:var(--text-soft)}
+.reply-area{margin-top:12px;padding:10px 11px;background:#f7fcf9;border:1px solid #e4f2e9;border-radius:12px}
+.reply-title{font-size:11.5px;color:var(--green-deep);font-weight:600;margin-bottom:7px}
+.reply-item{padding:7px 0;border-top:1px solid #e8f2ec}
+.reply-item:first-child{border-top:0;padding-top:0}
+.reply-content{font-size:12.5px;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}
+.reply-time{font-size:10.5px;color:var(--text-soft);margin-top:2px}
+.reply-empty{font-size:11.5px;color:#91a99a}
+.reply-form{display:flex;gap:7px;margin-top:9px}
+.reply-input{flex:1;min-width:0;padding:8px 10px;font:inherit;font-size:12px;border:1px solid var(--green-line);border-radius:9px;outline:none;background:#fff;color:var(--text)}
+.reply-btn{flex:none;border:0;border-radius:9px;padding:7px 12px;background:var(--green);color:#fff;font:inherit;font-size:12px;cursor:pointer}
+.reply-btn:disabled{opacity:.55;cursor:not-allowed}
+
 .privacy-note{margin-top:12px;padding-top:11px;border-top:1px dashed #e2f1e8;font-size:11.5px;color:#9bb0a4;letter-spacing:.2px}
 .dev-entry{display:flex;justify-content:center;margin:26px 0 0}
 .btn-ghost{appearance:none;font-family:inherit;border:1px dashed #bfdccd;background:rgba(255,255,255,.6);color:#7d9b8b;font-size:12.5px;padding:7px 18px;border-radius:20px;cursor:pointer}
@@ -134,7 +146,9 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
   // ===============================================================
 
   const TABLE = "homework_messages";
+  const REPLY_TABLE = "homework_replies";
   const MAX_LEN = 600;
+  const REPLY_MAX_LEN = 300;
   const $ = id => document.getElementById(id);
   const els = {
     input:$("contentInput"),submit:$("submitBtn"),counter:$("counter"),
@@ -228,16 +242,92 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
       const {data,error}=await supabase.from(TABLE)
         .select("id,content,created_at,is_public").eq("is_public",true).order("created_at",{ascending:false});
       if(error)throw error;
+
+      const publicMessages=data||[];
+      let repliesByMessage={};
+      if(publicMessages.length){
+        const ids=publicMessages.map(m=>m.id);
+        const {data:replyData,error:replyError}=await supabase.from(REPLY_TABLE)
+          .select("id,message_id,content,created_at")
+          .in("message_id",ids)
+          .order("created_at",{ascending:true});
+        if(replyError)throw replyError;
+        (replyData||[]).forEach(reply=>{
+          const key=String(reply.message_id);
+          if(!repliesByMessage[key])repliesByMessage[key]=[];
+          repliesByMessage[key].push(reply);
+        });
+      }
+
       els.publicList.replaceChildren();
-      if(!data || !data.length){els.publicList.innerHTML='<div class="dev-empty">暂时还没有公开留言</div>';return;}
-      data.forEach(m=>{
+      if(!publicMessages.length){
+        els.publicList.innerHTML='<div class="dev-empty">暂时还没有公开留言</div>';
+        return;
+      }
+
+      publicMessages.forEach(m=>{
         const row=document.createElement("div");row.className="public-row";
         const content=document.createElement("div");content.className="public-text";content.textContent=m.content;
         const time=document.createElement("div");time.className="public-time";time.textContent=formatTime(m.created_at);
-        row.append(content,time);els.publicList.appendChild(row);
+        row.append(content,time);
+
+        const replyArea=document.createElement("div");replyArea.className="reply-area";
+        const replyTitle=document.createElement("div");replyTitle.className="reply-title";
+        const replies=repliesByMessage[String(m.id)]||[];
+        replyTitle.textContent="回复（"+replies.length+"）";
+        replyArea.appendChild(replyTitle);
+
+        if(replies.length){
+          replies.forEach(reply=>{
+            const item=document.createElement("div");item.className="reply-item";
+            const replyContent=document.createElement("div");replyContent.className="reply-content";
+            replyContent.textContent=reply.content;
+            const replyTime=document.createElement("div");replyTime.className="reply-time";
+            replyTime.textContent=formatTime(reply.created_at);
+            item.append(replyContent,replyTime);
+            replyArea.appendChild(item);
+          });
+        }else{
+          const empty=document.createElement("div");empty.className="reply-empty";
+          empty.textContent="还没有回复，来发表第一条回复吧";
+          replyArea.appendChild(empty);
+        }
+
+        const form=document.createElement("form");form.className="reply-form";
+        const input=document.createElement("input");input.className="reply-input";
+        input.type="text";input.maxLength=REPLY_MAX_LEN;
+        input.placeholder="写下你的回复（最多300字）";
+        input.setAttribute("aria-label","回复内容");
+        const button=document.createElement("button");button.className="reply-btn";
+        button.type="submit";button.textContent="回复";
+        form.append(input,button);
+        form.addEventListener("submit",async event=>{
+          event.preventDefault();
+          const replyContent=input.value.trim();
+          if(!replyContent){toast("请先输入回复内容");input.focus();return;}
+          if(replyContent.length>REPLY_MAX_LEN){toast("回复最多"+REPLY_MAX_LEN+"字");return;}
+          button.disabled=true;button.textContent="发送中…";
+          try{
+            const {error:insertError}=await supabase.from(REPLY_TABLE).insert({
+              message_id:m.id,
+              content:replyContent
+            });
+            if(insertError)throw insertError;
+            toast("回复成功");
+            await loadPublicMessages();
+          }catch(replyError){
+            console.error(replyError);
+            toast("回复失败："+(replyError.message||"请检查回复表和数据库权限"));
+            button.disabled=false;button.textContent="回复";
+          }
+        });
+        replyArea.appendChild(form);
+        row.appendChild(replyArea);
+        els.publicList.appendChild(row);
       });
     }catch(error){
-      console.error(error);els.publicList.innerHTML='<div class="dev-empty">公开留言加载失败，请检查数据库设置</div>';
+      console.error(error);
+      els.publicList.innerHTML='<div class="dev-empty">公开留言或回复加载失败，请检查 homework_replies 表和数据库权限</div>';
     }
   }
 

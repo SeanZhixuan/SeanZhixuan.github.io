@@ -50,6 +50,11 @@ textarea:focus,input:focus{border-color:var(--green);background:#fff;box-shadow:
 .reply-input{flex:1;min-width:0;padding:8px 10px;font:inherit;font-size:12px;border:1px solid var(--green-line);border-radius:9px;outline:none;background:#fff;color:var(--text)}
 .reply-btn{flex:none;border:0;border-radius:9px;padding:7px 12px;background:var(--green);color:#fff;font:inherit;font-size:12px;cursor:pointer}
 .reply-btn:disabled{opacity:.55;cursor:not-allowed}
+.like-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.like-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #d5eadc;background:#fff;color:#477b5d;border-radius:20px;padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}
+.like-btn.liked{background:#e8f6ed;border-color:#a9d8bb;color:#2f7d54}
+.like-btn:disabled{opacity:.65;cursor:not-allowed}
+
 
 .privacy-note{margin-top:12px;padding-top:11px;border-top:1px dashed #e2f1e8;font-size:11.5px;color:#9bb0a4;letter-spacing:.2px}
 .dev-entry{display:flex;justify-content:center;margin:26px 0 0}
@@ -147,6 +152,7 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
 
   const TABLE = "homework_messages";
   const REPLY_TABLE = "homework_replies";
+  const LIKE_TABLE = "homework_likes";
   const MAX_LEN = 600;
   const REPLY_MAX_LEN = 300;
   const $ = id => document.getElementById(id);
@@ -182,6 +188,23 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
     if(Number.isNaN(d.getTime())) return String(value || "");
     return d.toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
   }
+
+  function getVisitorId(){
+    const storageKey="zh_mailbox_visitor_id";
+    try{
+      let id=localStorage.getItem(storageKey);
+      if(!id){
+        id=(window.crypto&&crypto.randomUUID)
+          ? crypto.randomUUID()
+          : "v-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+        localStorage.setItem(storageKey,id);
+      }
+      return id;
+    }catch(error){
+      return "session-"+Math.random().toString(36).slice(2)+"-"+Date.now().toString(36);
+    }
+  }
+  const visitorId=getVisitorId();
   function showModal(){
     els.err.textContent = "";
     els.password.value = "";
@@ -245,6 +268,8 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
 
       const publicMessages=data||[];
       let repliesByMessage={};
+      let likesByMessage={};
+      let likedMessageIds=new Set();
       if(publicMessages.length){
         const ids=publicMessages.map(m=>m.id);
         const {data:replyData,error:replyError}=await supabase.from(REPLY_TABLE)
@@ -256,6 +281,16 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
           const key=String(reply.message_id);
           if(!repliesByMessage[key])repliesByMessage[key]=[];
           repliesByMessage[key].push(reply);
+        });
+
+        const {data:likeData,error:likeError}=await supabase.from(LIKE_TABLE)
+          .select("message_id,visitor_id")
+          .in("message_id",ids);
+        if(likeError)throw likeError;
+        (likeData||[]).forEach(like=>{
+          const key=String(like.message_id);
+          likesByMessage[key]=(likesByMessage[key]||0)+1;
+          if(like.visitor_id===visitorId)likedMessageIds.add(key);
         });
       }
 
@@ -323,6 +358,56 @@ input[type=password]{width:100%;padding:11px 13px;font-size:15px;font-family:inh
         });
         replyArea.appendChild(form);
         row.appendChild(replyArea);
+
+        const likeRow=document.createElement("div");likeRow.className="like-row";
+        const likeButton=document.createElement("button");likeButton.type="button";
+        likeButton.className="like-btn";
+        const messageKey=String(m.id);
+        let likeCount=likesByMessage[messageKey]||0;
+        let hasLiked=likedMessageIds.has(messageKey);
+        const paintLikeButton=()=>{
+          likeButton.classList.toggle("liked",hasLiked);
+          likeButton.textContent=(hasLiked?"♥ 已点赞 ":"♡ 点赞 ")+likeCount;
+          likeButton.setAttribute("aria-pressed",hasLiked?"true":"false");
+          likeButton.disabled=false;
+        };
+        paintLikeButton();
+        likeButton.addEventListener("click",async()=>{
+          const wasLiked=hasLiked;
+          likeButton.disabled=true;
+          try{
+            if(wasLiked){
+              const {error:deleteError}=await supabase.from(LIKE_TABLE).delete()
+                .eq("message_id",m.id).eq("visitor_id",visitorId);
+              if(deleteError)throw deleteError;
+              hasLiked=false;
+              likeCount=Math.max(0,likeCount-1);
+              paintLikeButton();
+              toast("已取消点赞");
+            }else{
+              const {error:likeInsertError}=await supabase.from(LIKE_TABLE).insert({
+                message_id:m.id,
+                visitor_id:visitorId
+              });
+              if(likeInsertError){
+                if(likeInsertError.code==="23505"){
+                  hasLiked=true;paintLikeButton();toast("你已经点过赞了");return;
+                }
+                throw likeInsertError;
+              }
+              hasLiked=true;
+              likeCount+=1;
+              paintLikeButton();
+              toast("点赞成功");
+            }
+          }catch(likeError){
+            console.error(likeError);
+            likeButton.disabled=false;
+            toast((wasLiked?"取消点赞失败：":"点赞失败：")+(likeError.message||"请检查点赞表和数据库权限"));
+          }
+        });
+        likeRow.appendChild(likeButton);
+        row.appendChild(likeRow);
         els.publicList.appendChild(row);
       });
     }catch(error){
